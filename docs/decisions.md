@@ -1,0 +1,70 @@
+# 설계 결정 기록
+
+> 고민한 선택을 "선택 / 이유 / 버린 대안"으로 남깁니다. 면접 답변의 재료입니다.
+> 새 결정은 아래에 번호를 이어서 추가합니다.
+
+---
+
+## 1. 실무 프로젝트 두 개의 장점을 합친 구조 (2026-12-13)
+
+- **선택:** 실무 프로젝트 A의 DataSource 계층 + 실무 프로젝트 B의 freezed DTO, 그리고 DTO와 domain 모델 분리
+- **이유:** A는 계층이 있었지만 파싱 코드가 반복됐고, B는 freezed로 반복이 사라졌지만 Repository 하나가 통신·파싱·예외를 다 맡았음. 둘을 합치면 각자의 약점이 메워짐
+- **버린 대안:** 한쪽 구조를 그대로 쓰기
+- **관련 문서:** [architecture.md](architecture.md) 1장
+
+## 2. 환율 환산을 첫 출시 버전에 넣음 (2026-12-13)
+
+- **선택:** 안드로이드 기획서에서 2차 기능이던 환율 환산을 MVP로 앞당김. JSON 백업은 출시 후 유지
+- **이유:** 안드로이드 버전은 서버 없는 앱이라 통신 계층(Remote DataSource, JSON DTO)을 보여 줄 곳이 없음. 해외 결제 구독(ChatGPT, iCloud 등)은 실제로 필요한 기능이기도 함
+- **버린 대안:** 오프라인 앱 그대로 옮기기 (DataSource 분리의 이유가 약해짐)
+
+## 3. 로컬 DB는 Drift (2026-12-13)
+
+- **선택:** Drift (SQLite)
+- **이유:** 안드로이드 버전의 Room과 1:1로 비교 가능 (테이블, DAO, Stream, 메모리 DB 테스트). 스키마 버전과 마이그레이션 테스트를 지원. 정렬·필터를 DB에서 처리
+- **버린 대안:** Hive (실무 프로젝트에서 사용). 설정이 간단하고 빠르지만 키-값 저장이라 조회·정렬을 Dart에서 해야 하고, 마이그레이션을 직접 챙겨야 함. 원래 `hive` 패키지는 업데이트가 멈춰 커뮤니티 포크(`hive_ce`)로 넘어감
+- **비용:** 테이블 정의와 코드 생성, SQL 지식이 필요
+
+## 4. FVM으로 Flutter 3.50.3 고정 (2026-12-13)
+
+- **선택:** 이 프로젝트만 FVM으로 Flutter 3.50.3 사용 (`.fvmrc`). CI도 같은 파일에서 버전을 읽음
+- **이유:** 컴퓨터 기본 Flutter(3.35.2)로는 최신 freezed 4, Riverpod 3, build_runner가 설치되지 않음 (Dart 3.10~3.12 요구). 기본 Flutter를 올리면 다른 프로젝트 빌드가 깨질 수 있음
+- **버린 대안:** `flutter upgrade` (다른 프로젝트 영향), 옛 버전 고정 (freezed 2·Riverpod 2로 예전 프로젝트와 같아져 개선점을 보여 주기 어려움)
+
+## 5. Material은 `material_ui` 패키지로 import (2026-12-13)
+
+- **선택:** `package:material_ui/material_ui.dart`
+- **이유:** Flutter 3.47부터 `package:flutter/material.dart`가 deprecated. Material 라이브러리가 Flutter 본체에서 분리됨
+- **참고:** `flutter create` 템플릿은 아직 옛 import를 생성하므로 바로 교체함
+
+## 6. 단일 패키지 + 폴더 계층 + 의존 규칙 테스트 (2026-12-13)
+
+- **선택:** 패키지 하나, `lib/` 아래 폴더로 계층 분리. `test/architecture_test.dart`가 import 문을 읽어 규칙 위반 시 실패
+- **이유:** 안드로이드에서는 멀티 모듈로 경계를 컴파일러가 강제했음. Flutter에서 패키지를 나누면 pub workspace, 패키지별 코드 생성 설정 비용이 큼. 테스트로 같은 효과를 CI에서 얻음
+- **버린 대안:** pub workspace 멀티 패키지 (규모 대비 설정이 과함), 규칙을 문서로만 두기 (지켜졌는지 확인할 방법이 없음)
+
+## 7. Repository provider는 `lib/di/`에서 조립 (2026-12-13)
+
+- **선택:** provider를 인터페이스 타입으로 `di/`에 선언하고 구현을 넣음. 화면은 `di`만 import
+- **이유:** domain에 두면 domain이 구현(data)을 알아야 하고, data에 두면 화면이 data를 import해야 함. 안드로이드 Hilt `DataModule`과 같은 위치. 실무 프로젝트 A는 provider 파일 하나에 모든 provider가 몰려 있어서 core / datasource / repository로 나눔
+- **버린 대안:** domain에 `throw UnimplementedError()` provider를 두고 `main`에서 override (domain이 Riverpod을 알게 됨)
+
+## 8. domain은 `core/error`만 import 허용 (2026-12-13)
+
+- **선택:** `Result`, `AppException`은 `core/error`에 두고, domain이 import할 수 있는 core 폴더는 여기 하나뿐. `core/error`도 순수 Dart인지 테스트로 검사
+- **이유:** Repository 인터페이스가 `Result`를 돌려줘야 함. 오류 타입은 data와 feature도 함께 쓰므로 core에 둠
+- **버린 대안:** `Result`를 domain 안에 두기 (data, feature가 domain/error를 import하는 모양이 어색함)
+
+## 9. 생성 파일(`*.g.dart`, `*.freezed.dart`)은 커밋하지 않음 (2026-12-13)
+
+- **선택:** `.gitignore`에 넣고, CI에서 `build_runner build`로 다시 만듦
+- **이유:** 모델 하나를 바꿔도 생성 파일 diff가 커서 리뷰가 어려움. 생성 결과는 소스와 버전으로 항상 재현 가능
+- **버린 대안:** 커밋하기 (실무 프로젝트 방식). clone 직후 바로 빌드되는 장점이 있지만, 생성 파일 충돌과 큰 diff가 생김
+- **비용:** clone 후 `fvm dart run build_runner build`를 한 번 실행해야 함
+
+## 10. 조회 화면 상태는 `AsyncValue`, 입력 화면은 freezed State (2026-12-13)
+
+- **선택:** 조회 화면은 `StreamNotifier`가 freezed 화면 모델을 내보내고 `AsyncValue`로 로딩·에러를 표현. 입력 화면은 `Notifier` + freezed State(입력값, `isSaving`, sealed error)
+- **이유:** `AsyncValue`가 이미 loading / data / error sealed 타입이라 같은 것을 또 만들면 중복. 입력 화면은 "입력 중이면서 저장 중"처럼 동시에 성립하는 값이 있어 union보다 필드가 맞음
+- **버린 대안:** 모든 화면에 `HomeState.loading / success / error` sealed union 직접 정의 (AsyncValue와 중복)
+- **확정 시점:** M3에서 실제 화면을 만들며 다시 확인

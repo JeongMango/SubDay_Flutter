@@ -1,0 +1,23 @@
+# 정적 분석 규칙. CI에서 `flutter analyze`가 이 파일을 읽습니다.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    # 코드 생성 파일은 검사하지 않습니다 (build_runner가 만든 결과물)
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+  language:
+    strict-casts: true      # dynamic을 다른 타입에 몰래 넣지 못하게 함 (JSON 파싱 실수 방지)
+    strict-raw-types: true  # List처럼 타입 인자를 빼먹으면 경고
+
+linter:
+  rules:
+    - prefer_single_quotes
+    - prefer_const_constructors
+    - prefer_final_locals
+    - always_use_package_imports   # 상대 경로 import 대신 package: import (계층 확인이 쉬움)
+    - avoid_print                  # print 대신 로거 사용
+    - require_trailing_commas

@@ -1,0 +1,52 @@
+# ─────────────────────────────────────────────────────────────
+# SubDay (Flutter) CI
+# GitHub Actions 서버에게 주는 "작업 지시서"입니다.
+# .github/workflows/ 에 있으면 GitHub이 자동으로 읽습니다.
+# ─────────────────────────────────────────────────────────────
+
+name: CI
+
+# [언제 실행할까]
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:     # Actions 탭에서 수동 실행
+
+jobs:
+  check:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1) 저장소 코드 내려받기
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # 2) Flutter 설치: 버전은 .fvmrc에서 읽음 → 내 PC(FVM)와 CI 버전이 항상 같음
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+
+      # 3) 패키지 설치
+      - name: Install packages
+        run: flutter pub get
+
+      # 4) 코드 생성 (freezed, json_serializable, drift)
+      #    생성 파일은 커밋하지 않으므로 CI에서 매번 만듭니다.
+      - name: Generate code
+        run: dart run build_runner build
+
+      # 5) 형식 검사: 커밋된 파일만 대상 (생성 파일 제외)
+      - name: Check format
+        run: dart format --output=none --set-exit-if-changed $(git ls-files '*.dart')
+
+      # 6) 정적 분석 = analysis_options.yaml 규칙 검사
+      - name: Analyze
+        run: flutter analyze
+
+      # 7) 테스트 = 내 PC에서 fvm flutter test 하는 것과 같음
+      - name: Test
+        run: flutter test
