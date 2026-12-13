@@ -137,6 +137,9 @@ class ExchangeRateRepositoryImpl implements ExchangeRateRepository {
 ```
 
 - 반환 타입은 `Result<T>`(한 번 조회·저장) 또는 `Stream<T>`(계속 관찰)입니다.
+- 한 번 조회·저장은 `guard(() => ...)`로 감쌉니다. 예외를 `toAppException`으로 바꿔 `Failure`에 담습니다 (`data/repository/subscription_repository_impl.dart`).
+- Stream은 `.handleError((Object e) => throw toAppException(e))`로 에러 종류만 바꿔서 그대로 보냅니다. 화면에서는 `AsyncError`가 됩니다.
+- DB 저장 형식: 날짜는 `2026-03-15` 문자열, enum은 이름(`monthly`, `KRW`). DB 값이 이상하면 mapper가 `ParseException`을 던집니다.
 - 예외는 Repository에서 멈춥니다. 화면 쪽 Notifier에는 `try-catch`가 없어야 합니다.
 
 ## 8. provider 조립 (di/)

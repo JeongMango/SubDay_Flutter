@@ -1,0 +1,11 @@
+# 코드 생성 설정
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # 스키마 버전별 파일을 저장소에 남겨서 마이그레이션을 테스트합니다
+          databases:
+            app_database: lib/core/database/app_database.dart
+          schema_dir: drift_schemas/
+          test_dir: test/drift/

@@ -88,3 +88,22 @@
 - **이유:** 결제일 계산과 환율은 바뀌는 이유가 다름 (결제 규칙 vs 서버 데이터). 환율이 없을 때도 결제일 계산은 그대로 동작해야 함
 - **버린 대안:** 계산기가 환율을 받아 바로 원화 합계를 냄 (환율 없음 처리가 결제 계산 안으로 섞임)
 - **비고:** 환율 자체는 `double`(외화 1단위 = 몇 원)로 두고, 환산 결과만 원 단위로 반올림
+
+## 14. DB에는 날짜를 ISO 문자열, enum을 이름으로 저장 (2026-12-14)
+
+- **선택:** `first_billing_date`는 `'2026-03-15'`, `billing_cycle`은 `'monthly'`, 통화는 `'KRW'`
+- **이유:** 날짜를 시각(DateTime)으로 저장하면 시간대가 끼어들어 하루가 밀릴 수 있음. 문자열은 정렬해도 날짜 순서와 같음. enum을 순번으로 저장하면 enum 순서를 바꿀 때 기존 데이터가 다른 값이 됨
+- **버린 대안:** Drift `dateTime()` 컬럼 (시각 포함), `intEnum` (순번 저장)
+- **비고:** DB 값이 예상과 다르면 mapper가 `ParseException`을 던지고, Repository가 `Failure`나 Stream 에러로 바꿈
+
+## 15. Drift 스키마 파일을 저장소에 커밋 (2026-12-14)
+
+- **선택:** `build.yaml`에 DB를 등록하고 `drift_dev make-migrations`로 `drift_schemas/app_database/drift_schema_v1.json`을 만들어 커밋
+- **이유:** 다음에 컬럼을 바꿀 때 "v1에서 v2로 올려도 데이터가 남는지"를 테스트하려면 v1 모양이 필요함. 안드로이드 Room `exportSchema`와 같은 역할 (안드로이드 decisions 20번)
+- **버린 대안:** 스키마를 남기지 않고 마이그레이션 코드만 작성 (실제 기기의 옛 DB로만 확인 가능)
+
+## 16. Stream 테스트는 값을 모아서 한 번에 비교 (2026-12-14)
+
+- **선택:** `test/support/stream_recorder.dart`로 Stream 값을 모으고, 동작마다 `pumpEventQueue()`로 기다린 뒤 비교
+- **이유:** `emitsInOrder`로 바로 검사했더니, Repository 테스트에서 첫 조회보다 저장이 먼저 끝나 빈 목록을 건너뛰고 실패함. 같은 코드의 DataSource 테스트는 우연히 통과하고 있었음. 실행 순서에 따라 결과가 바뀌는 테스트는 CI에서 가끔 실패해서 신뢰를 잃음
+- **버린 대안:** 첫 값을 무시하는 `emitsThrough` (빈 목록 상태를 검사하지 못함), `Future.delayed`로 기다리기 (느리고 여전히 불안정)

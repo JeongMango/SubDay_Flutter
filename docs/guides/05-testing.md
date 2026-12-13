@@ -54,18 +54,34 @@ test('이름이 비어 있으면 저장하지 않고 에러 상태가 된다', (
 });
 ```
 
-## 4. 오늘 날짜 고정
+## 4. Stream 테스트
+
+Drift `watch()` 같은 Stream을 `emitsInOrder`로 바로 검사하면, 첫 조회가 끝나기 전에 저장이 먼저 일어나 첫 값(빈 목록)을 건너뛰는 일이 생깁니다. 실행할 때마다 결과가 달라지는 테스트가 됩니다.
+
+`test/support/stream_recorder.dart`로 값을 모아 두고, 동작할 때마다 `settle()`로 기다린 뒤 한 번에 비교합니다.
+
+```dart
+final recorder = StreamRecorder(repository.watchSubscriptions());
+await recorder.settle();                 // 첫 값
+await repository.saveSubscription(sub);
+await recorder.settle();
+expect(recorder.values, [[], [sub]]);
+```
+
+테스트용 메모리 DB는 `test/support/test_database.dart`의 `openTestDatabase()`를 씁니다.
+
+## 5. 오늘 날짜 고정
 
 - 계산 함수는 `today`를 파라미터로 받으므로 테스트에서 날짜를 직접 넣습니다.
 - Notifier는 `clockProvider`를 `FixedClock`으로 override합니다.
 - 테스트 안에서 `DateTime.now()`를 쓰지 않습니다. 날짜에 따라 결과가 바뀌는 테스트가 됩니다.
 
-## 5. 테스트 이름
+## 6. 테스트 이름
 
 - 한국어로, "상황 → 결과" 형태로 씁니다: `'월 결제, 첫 결제 1/31이면 평년 2월은 2/28'`
 - `group`으로 대상을 묶습니다: `group('BillingCalculator.nextBillingDate', ...)`
 
-## 6. 실행
+## 7. 실행
 
 ```bash
 fvm flutter test                          # 전부

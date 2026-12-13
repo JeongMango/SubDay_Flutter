@@ -19,7 +19,7 @@
 
 1. [ ] `core/database/tables/`에 테이블 정의 또는 컬럼 추가
 2. [ ] `AppDatabase.schemaVersion` 올리기 + `migration`에 변경 단계 추가
-3. [ ] 스키마 파일 저장 (`drift_dev schema dump`) 후 마이그레이션 테스트 추가
+3. [ ] `fvm dart run drift_dev make-migrations`: 새 버전 스키마 파일(`drift_schemas/`)과 마이그레이션 테스트(`test/drift/`)를 만듦 → 테스트 채우기
 4. [ ] `data/datasource/local/`의 DataSource 수정
 5. [ ] mapper (Drift row ↔ domain) 수정
 6. [ ] 테스트: 메모리 DB로 저장 → 조회
