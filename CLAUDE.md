@@ -41,7 +41,7 @@
 ```
 lib/
 ├── main.dart, app.dart   시작점, 테마와 라우터 연결
-├── core/                 여러 계층이 함께 쓰는 도구 (network, database, error, clock, router, designsystem)
+├── core/                 여러 계층이 함께 쓰는 도구 (network, database, file, error, router, designsystem)
 ├── domain/               앱 규칙. 순수 Dart (model, billing, reminder, repository 인터페이스)
 ├── data/                 데이터 출처 (datasource/local, datasource/remote, dto, mapper, repository 구현)
 ├── di/                   provider 조립 (어떤 인터페이스에 어떤 구현을 넣을지)

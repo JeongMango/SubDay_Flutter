@@ -65,6 +65,14 @@ class FakeSubscriptionRepository implements SubscriptionRepository {
     return const Result.success(null);
   }
 
+  /// 백업 가져오기 흉내: 목록을 통째로 바꿈
+  void replaceAll(List<Subscription> subscriptions) {
+    _items
+      ..clear()
+      ..addEntries(subscriptions.map((s) => MapEntry(s.id, s)));
+    _changes.add(items);
+  }
+
   bool _consumeFailure() {
     final fail = failNextWrite;
     failNextWrite = false;

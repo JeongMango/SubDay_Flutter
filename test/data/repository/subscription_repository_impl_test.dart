@@ -100,4 +100,11 @@ class _FailingDataSource implements SubscriptionLocalDataSource {
 
   @override
   Future<void> deleteById(int id) => throw StateError('디스크 오류');
+
+  @override
+  Future<List<SubscriptionRow>> findAll() => throw StateError('디스크 오류');
+
+  @override
+  Future<void> replaceAll(List<SubscriptionsCompanion> rows) =>
+      throw StateError('디스크 오류');
 }

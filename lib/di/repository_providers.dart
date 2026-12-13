@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:subday/data/repository/backup_repository_impl.dart';
 import 'package:subday/data/repository/exchange_rate_repository_impl.dart';
 import 'package:subday/data/repository/settings_repository_impl.dart';
 import 'package:subday/data/repository/subscription_repository_impl.dart';
 import 'package:subday/di/core_providers.dart';
 import 'package:subday/di/datasource_providers.dart';
+import 'package:subday/domain/repository/backup_repository.dart';
 import 'package:subday/domain/repository/exchange_rate_repository.dart';
 import 'package:subday/domain/repository/settings_repository.dart';
 import 'package:subday/domain/repository/subscription_repository.dart';
@@ -27,4 +29,11 @@ final exchangeRateRepositoryProvider = Provider<ExchangeRateRepository>((ref) {
 /// 앱 전체에서 하나여야 합니다. 저장 후 새 값을 같은 인스턴스를 지켜보는 쪽에 흘려보내기 때문입니다.
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   return SettingsRepositoryImpl(ref.watch(settingsLocalDataSourceProvider));
+});
+
+final backupRepositoryProvider = Provider<BackupRepository>((ref) {
+  return BackupRepositoryImpl(
+    ref.watch(subscriptionLocalDataSourceProvider),
+    ref.watch(clockProvider),
+  );
 });

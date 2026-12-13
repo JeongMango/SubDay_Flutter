@@ -4,6 +4,7 @@ import 'package:subday/core/designsystem/format/display_format.dart';
 import 'package:subday/di/notification_providers.dart';
 import 'package:subday/domain/model/notification_settings.dart';
 import 'package:subday/domain/time/local_time.dart';
+import 'package:subday/feature/settings/backup_section.dart';
 import 'package:subday/feature/settings/settings_notifier.dart';
 
 /// 설정 화면: 결제 알림 켜기/끄기, 며칠 전, 몇 시
@@ -90,6 +91,8 @@ class _SettingsContent extends ConsumerWidget {
             },
           ),
         ],
+        const Divider(height: 32),
+        const BackupSection(),
       ],
     );
   }

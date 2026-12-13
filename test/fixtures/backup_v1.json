@@ -1,0 +1,31 @@
+{
+  "format_version": 1,
+  "exported_at": "2026-12-14T10:30:00.000",
+  "subscriptions": [
+    {
+      "name": "넷플릭스",
+      "amount_minor": 17000,
+      "currency": "KRW",
+      "billing_cycle": "monthly",
+      "first_billing_date": "2026-01-15",
+      "free_trial_end_date": null,
+      "memo": "가족 공유"
+    },
+    {
+      "name": "ChatGPT",
+      "amount_minor": 2000,
+      "currency": "USD",
+      "billing_cycle": "monthly",
+      "first_billing_date": "2026-02-14",
+      "memo": ""
+    },
+    {
+      "name": "iCloud",
+      "amount_minor": 14300,
+      "currency": "KRW",
+      "billing_cycle": "yearly",
+      "first_billing_date": "2026-03-01",
+      "free_trial_end_date": "2026-04-01"
+    }
+  ]
+}

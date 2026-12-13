@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:subday/core/database/app_database.dart';
+import 'package:subday/core/file/text_file_gateway.dart';
 import 'package:subday/core/network/api_client.dart';
 import 'package:subday/core/network/dio_factory.dart';
 import 'package:subday/domain/time/clock.dart';
@@ -31,3 +32,8 @@ final exchangeRateApiClientProvider = Provider<ApiClient>((ref) {
   ref.onDispose(dio.close);
   return ApiClient(dio);
 });
+
+/// 파일 저장·열기 창. 테스트에서는 가짜로 바꿉니다.
+final textFileGatewayProvider = Provider<TextFileGateway>(
+  (ref) => const FilePickerTextFileGateway(),
+);

@@ -12,9 +12,11 @@ import 'package:subday/domain/model/money.dart';
 import 'package:subday/domain/model/subscription.dart';
 import 'package:subday/domain/time/local_date.dart';
 
+import 'fakes/fake_backup_repository.dart';
 import 'fakes/fake_exchange_rate_repository.dart';
 import 'fakes/fake_notification_scheduler.dart';
 import 'fakes/fake_settings_repository.dart';
+import 'fakes/fake_text_file_gateway.dart';
 import 'fakes/fake_subscription_repository.dart';
 import 'fakes/fixed_clock.dart';
 
@@ -23,6 +25,7 @@ void main() {
   late FakeExchangeRateRepository exchangeRates;
   late FakeSettingsRepository settings;
   late FakeNotificationScheduler scheduler;
+  late FakeTextFileGateway files;
 
   Future<void> startApp(WidgetTester tester) async {
     await tester.pumpWidget(
@@ -33,6 +36,10 @@ void main() {
           exchangeRateRepositoryProvider.overrideWithValue(exchangeRates),
           settingsRepositoryProvider.overrideWithValue(settings),
           notificationSchedulerProvider.overrideWithValue(scheduler),
+          textFileGatewayProvider.overrideWithValue(files),
+          backupRepositoryProvider.overrideWithValue(
+            FakeBackupRepository(repository),
+          ),
           clockProvider.overrideWithValue(FixedClock(DateTime(2026, 3, 10))),
         ],
         child: const SubDayApp(),
@@ -46,6 +53,7 @@ void main() {
     exchangeRates = FakeExchangeRateRepository.usd1400();
     settings = FakeSettingsRepository();
     scheduler = FakeNotificationScheduler();
+    files = FakeTextFileGateway();
   });
 
   testWidgets('구독이 없으면 안내 문구가 보인다', (tester) async {
@@ -244,6 +252,63 @@ void main() {
 
       expect(find.text('설정을 저장하지 못했어요'), findsOneWidget);
       expect(settings.current.daysBefore, 1);
+    });
+  });
+
+  group('백업', () {
+    testWidgets('내보내면 파일을 저장하고 개수를 알려 준다', (tester) async {
+      repository = FakeSubscriptionRepository([
+        _sub(1, '넷플릭스', LocalDate(2026, 1, 20), 17000),
+      ]);
+      await startApp(tester);
+      await tester.tap(find.byKey(const Key('home_settings')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('settings_export')));
+      await tester.pumpAndSettle();
+
+      expect(files.savedContent, '넷플릭스');
+      expect(find.text('구독 1개를 내보냈어요'), findsOneWidget);
+    });
+
+    testWidgets('가져오기를 확인하면 홈 목록이 파일 내용으로 바뀐다', (tester) async {
+      repository = FakeSubscriptionRepository([
+        _sub(1, '넷플릭스', LocalDate(2026, 1, 20), 17000),
+      ]);
+      files.contentToOpen = '티빙,왓챠';
+      await startApp(tester);
+      await tester.tap(find.byKey(const Key('home_settings')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('settings_import')));
+      await tester.pumpAndSettle();
+      expect(find.text('백업에서 가져올까요?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('backup_confirm')));
+      await tester.pumpAndSettle();
+      expect(find.text('구독 2개를 가져왔어요'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('넷플릭스'), findsNothing);
+      expect(find.text('티빙'), findsOneWidget);
+      expect(find.text('왓챠'), findsOneWidget);
+    });
+
+    testWidgets('가져오기 확인 창에서 취소하면 목록이 그대로', (tester) async {
+      repository = FakeSubscriptionRepository([
+        _sub(1, '넷플릭스', LocalDate(2026, 1, 20), 17000),
+      ]);
+      files.contentToOpen = '티빙';
+      await startApp(tester);
+      await tester.tap(find.byKey(const Key('home_settings')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('settings_import')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('취소'));
+      await tester.pumpAndSettle();
+
+      expect(repository.items.single.name, '넷플릭스');
     });
   });
 }

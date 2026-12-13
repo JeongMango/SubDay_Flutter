@@ -12,6 +12,12 @@ abstract interface class SubscriptionLocalDataSource {
   Future<int> upsert(SubscriptionsCompanion row);
 
   Future<void> deleteById(int id);
+
+  /// 지금 있는 행 전체 (id 순)
+  Future<List<SubscriptionRow>> findAll();
+
+  /// 모든 행을 지우고 [rows]로 바꿉니다. 한 트랜잭션이라 중간에 실패하면 원래대로 남습니다.
+  Future<void> replaceAll(List<SubscriptionsCompanion> rows);
 }
 
 class DriftSubscriptionLocalDataSource implements SubscriptionLocalDataSource {
@@ -41,5 +47,20 @@ class DriftSubscriptionLocalDataSource implements SubscriptionLocalDataSource {
   @override
   Future<void> deleteById(int id) async {
     await (_db.delete(_db.subscriptions)..where((t) => t.id.equals(id))).go();
+  }
+
+  @override
+  Future<List<SubscriptionRow>> findAll() {
+    return (_db.select(
+      _db.subscriptions,
+    )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
+  }
+
+  @override
+  Future<void> replaceAll(List<SubscriptionsCompanion> rows) {
+    return _db.transaction(() async {
+      await _db.delete(_db.subscriptions).go();
+      await _db.batch((batch) => batch.insertAll(_db.subscriptions, rows));
+    });
   }
 }
