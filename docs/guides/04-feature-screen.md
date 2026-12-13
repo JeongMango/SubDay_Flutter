@@ -48,12 +48,12 @@ abstract class HomeState with _$HomeState {
   factory HomeState.from(List<Subscription> subs, {required LocalDate today, ExchangeRates? rates}) { ... }
 }
 
-// home_providers.dart
-final homeStateProvider = StreamProvider.autoDispose<HomeState>((ref) {
+// home_providers.dart (통계 화면의 stats_providers.dart도 같은 모양)
+// 구독 목록·환율은 두 화면이 같이 쓰므로 di/shared_providers.dart에 있음 (decisions 36)
+final homeStateProvider = Provider.autoDispose<AsyncValue<HomeState>>((ref) {
   final today = ref.watch(clockProvider).today();
-  return ref.watch(subscriptionRepositoryProvider)
-      .watchSubscriptions()
-      .map((subs) => HomeState.from(subs, today: today));
+  return ref.watch(subscriptionsProvider).whenData((subs) =>
+      HomeState.from(subs, today: today, rates: ratesIfNeeded(ref, subs)));
 });
 
 // home_screen.dart

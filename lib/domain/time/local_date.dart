@@ -82,6 +82,14 @@ final class YearMonth {
   final int year;
   final int month;
 
+  factory YearMonth.of(LocalDate date) => YearMonth(date.year, date.month);
+
+  /// 12월 + 1 → 다음 해 1월
+  YearMonth plusMonths(int months) {
+    final index = year * 12 + (month - 1) + months;
+    return YearMonth(index ~/ 12, index % 12 + 1);
+  }
+
   LocalDate get firstDay => LocalDate(year, month, 1);
   LocalDate get lastDay =>
       LocalDate(year, month, LocalDate.daysInMonth(year, month));

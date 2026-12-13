@@ -311,6 +311,37 @@ void main() {
       expect(repository.items.single.name, '넷플릭스');
     });
   });
+
+  group('통계', () {
+    testWidgets('홈에서 통계로 가면 12개월 합계와 구독별 비중이 보인다', (tester) async {
+      repository = FakeSubscriptionRepository([
+        _sub(1, '넷플릭스', LocalDate(2026, 1, 12), 17000),
+        _sub(2, '유튜브', LocalDate(2026, 1, 25), 14900),
+      ]);
+      await startApp(tester);
+
+      await tester.tap(find.byKey(const Key('home_stats')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('통계'), findsOneWidget);
+      expect(find.text('382,800원'), findsOneWidget); // 31,900 × 12
+      expect(find.text('한 달 평균 31,900원'), findsOneWidget);
+      expect(find.byKey(const Key('stats_bar_2026-03')), findsOneWidget);
+      expect(find.byKey(const Key('stats_bar_2027-02')), findsOneWidget);
+      expect(find.text('월 17,000원'), findsOneWidget);
+      expect(find.text('53%'), findsOneWidget); // 17,000 / 31,900
+      expect(find.text('47%'), findsOneWidget);
+    });
+
+    testWidgets('구독이 없으면 안내 문구', (tester) async {
+      await startApp(tester);
+
+      await tester.tap(find.byKey(const Key('home_stats')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('등록된 구독이 없어요'), findsOneWidget);
+    });
+  });
 }
 
 Subscription _sub(int id, String name, LocalDate first, int won) =>

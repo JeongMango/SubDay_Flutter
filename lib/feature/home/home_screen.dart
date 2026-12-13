@@ -18,6 +18,12 @@ class HomeScreen extends ConsumerWidget {
         title: const Text('SubDay'),
         actions: [
           IconButton(
+            key: const Key('home_stats'),
+            tooltip: '통계',
+            icon: const Icon(Icons.bar_chart_outlined),
+            onPressed: () => context.push(AppRoutes.stats),
+          ),
+          IconButton(
             key: const Key('home_settings'),
             tooltip: '설정',
             icon: const Icon(Icons.settings_outlined),

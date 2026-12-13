@@ -46,7 +46,7 @@ lib/
 ├── data/                 데이터 출처 (datasource/local, datasource/remote, dto, mapper, repository 구현)
 ├── di/                   provider 조립 (어떤 인터페이스에 어떤 구현을 넣을지)
 ├── notification/         알림 예약
-└── feature/              화면 단위 기능 (home, edit, settings)
+└── feature/              화면 단위 기능 (home, edit, settings, stats)
 test/                     lib와 같은 구조
 ```
 

@@ -53,4 +53,21 @@ void main() {
       );
     });
   });
+
+  group('YearMonth', () {
+    test('달을 더하면 해가 넘어간다', () {
+      expect(const YearMonth(2026, 12).plusMonths(1), const YearMonth(2027, 1));
+      expect(const YearMonth(2026, 3).plusMonths(11), const YearMonth(2027, 2));
+      expect(
+        const YearMonth(2026, 1).plusMonths(-1),
+        const YearMonth(2025, 12),
+      );
+    });
+
+    test('날짜가 속한 달, 첫날과 말일', () {
+      final month = YearMonth.of(LocalDate(2028, 2, 15));
+      expect(month, const YearMonth(2028, 2));
+      expect(month.lastDay, LocalDate(2028, 2, 29));
+    });
+  });
 }

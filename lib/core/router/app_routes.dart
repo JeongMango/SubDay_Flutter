@@ -9,4 +9,5 @@ abstract final class AppRoutes {
   static String edit(int id) => '/edit/$id';
 
   static const settings = '/settings';
+  static const stats = '/stats';
 }
