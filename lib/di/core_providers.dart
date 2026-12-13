@@ -11,3 +11,8 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 
 /// 지금 시각. 테스트에서는 날짜를 고정한 Clock으로 override합니다.
 final clockProvider = Provider<Clock>((ref) => const SystemClock());
+
+/// Riverpod 3의 자동 재시도를 끕니다. (`ProviderScope(retry: noRetry)`)
+/// DB 오류는 다시 해도 대개 같고, 통신 실패는 Repository가 캐시로 대신하므로
+/// 화면이 모르게 재시도가 반복되는 것보다 바로 에러를 보여 주는 쪽을 고릅니다.
+Duration? noRetry(int retryCount, Object error) => null;

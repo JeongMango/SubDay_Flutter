@@ -31,39 +31,36 @@ feature/home/
 
 ## 3. State는 두 종류
 
-### 조회 화면: `AsyncValue` + freezed 화면 모델
+### 조회 화면: `StreamProvider` + freezed 화면 모델
 
 Riverpod의 `AsyncValue`가 이미 `loading / data / error` 세 갈래입니다. 같은 걸 또 만들지 않습니다.
+사용자 동작으로 상태를 바꿀 일이 없으면 Notifier도 만들지 않고 `StreamProvider`로 충분합니다.
 
 ```dart
-// home_state.dart
+// home_state.dart: 화면 값 + 계산하는 순수 함수 (화면 없이 테스트)
 @freezed
 abstract class HomeState with _$HomeState {
   const factory HomeState({
-    required List<SubscriptionItem> items,   // 다음 결제일 가까운 순
-    required int monthlyTotalKrw,
+    required List<HomeItem> items,        // 다음 결제일 가까운 순
+    required KrwTotal monthlyTotal,
   }) = _HomeState;
+
+  factory HomeState.from(List<Subscription> subs, {required LocalDate today, ExchangeRates? rates}) { ... }
 }
 
-// home_notifier.dart
-class HomeNotifier extends StreamNotifier<HomeState> {
-  @override
-  Stream<HomeState> build() {
-    final today = ref.watch(clockProvider).today();
-    return ref.watch(subscriptionRepositoryProvider)
-        .watchSubscriptions()
-        .map((subs) => HomeState.from(subs, today: today));
-  }
-}
-
-final homeNotifierProvider =
-    StreamNotifierProvider<HomeNotifier, HomeState>(HomeNotifier.new);
+// home_providers.dart
+final homeStateProvider = StreamProvider.autoDispose<HomeState>((ref) {
+  final today = ref.watch(clockProvider).today();
+  return ref.watch(subscriptionRepositoryProvider)
+      .watchSubscriptions()
+      .map((subs) => HomeState.from(subs, today: today));
+});
 
 // home_screen.dart
-switch (ref.watch(homeNotifierProvider)) {
-  AsyncData(:final value) => SubscriptionList(state: value),
-  AsyncError(:final error) => ErrorView(error: error),
-  _ => const LoadingView(),
+switch (ref.watch(homeStateProvider)) {
+  AsyncData(:final value) => _HomeContent(state: value),
+  AsyncError() => const _Message(...),
+  _ => const Center(child: CircularProgressIndicator()),
 }
 ```
 
@@ -82,15 +79,19 @@ abstract class EditState with _$EditState {
   }) = _EditState;
 }
 
+// id를 받는 Notifier: Riverpod 3에서는 생성자로 받음 (FamilyNotifier는 없어짐)
 class EditNotifier extends Notifier<EditState> {
+  EditNotifier(this.subscriptionId);
+  final int subscriptionId;
+
   @override
-  EditState build() => const EditState();
+  EditState build() => ...;   // 수정이면 isLoading: true로 시작하고 Future.microtask(_load)
 
   void onNameChanged(String value) => state = state.copyWith(name: value, error: null);
 
   Future<void> onSaveTap() async {
-    final subscription = EditValidator.validate(state);   // 실패하면 error 상태로
-    ...
+    final (:subscription, :error) = EditValidator.validate(state);   // 순수 함수
+    if (subscription == null) { state = state.copyWith(error: error); return; }
     state = state.copyWith(isSaving: true);
     final result = await ref.read(subscriptionRepositoryProvider).saveSubscription(subscription);
     if (!ref.mounted) return;          // Riverpod 3: 기다리는 사이 화면이 닫혔으면 멈춤
@@ -105,19 +106,27 @@ class EditNotifier extends Notifier<EditState> {
 - `isLoading`과 `errorMessage`를 따로 들면 "로딩 중인데 에러" 같은 조합이 생깁니다. 조회 화면은 `AsyncValue`로, 입력 화면은 동작 단위 플래그(`isSaving`)와 sealed `error`로 나눕니다.
 - 에러는 문자열 대신 종류(sealed)로 담고, 화면에서 문구를 고릅니다.
 
+```dart
+final editNotifierProvider = NotifierProvider.autoDispose
+    .family<EditNotifier, EditState, int>(EditNotifier.new);
+```
+
+- 입력 검증은 화면 밖 순수 함수(`EditValidator`)로 둡니다. 결과는 `({Subscription? subscription, EditError? error})` 레코드.
+
 ## 4. Screen 작성 규칙
 
 - `ConsumerWidget`을 기본으로 씁니다. 컨트롤러(TextEditingController 등)가 필요할 때만 `ConsumerStatefulWidget`.
 - `ref.watch`는 build 안에서, 버튼 콜백에서는 `ref.read(provider.notifier).onXxxTap()`.
-- 한 번만 일어나는 일(뒤로 가기, 스낵바)은 `ref.listen`으로 처리합니다.
+- 한 번만 일어나는 일(뒤로 가기, 스낵바, 불러온 값을 입력칸에 채우기)은 `ref.listen`으로 처리합니다. `previous`와 `next`를 비교해서 바뀐 순간에만 동작합니다.
+- 위젯 테스트에서 찾을 입력칸·버튼에는 `Key('edit_name')`처럼 키를 붙입니다.
 - 위젯이 길어지면 `widgets/`로 나누고, State 값만 파라미터로 받게 합니다 (Provider를 모르는 위젯 = 테스트와 미리보기가 쉬움).
 - Material 위젯은 `package:material_ui/material_ui.dart`에서 import합니다.
 
 ## 5. 화면 이동
 
-- 경로는 `core/router/app_router.dart`의 `AppRoutes`에 추가합니다.
+- 경로 문자열은 `core/router/app_routes.dart`의 `AppRoutes`에, 경로와 화면 연결은 `core/router/app_router.dart`에 추가합니다. (화면이 `app_router.dart`를 import하면 순환 참조)
 - 다른 feature의 Screen을 직접 import하지 않습니다. `context.go(AppRoutes.edit(id))`처럼 경로로 이동합니다.
-- 등록과 수정은 한 화면, 경로에 id를 담습니다 (`/edit/new`, `/edit/3`). 안드로이드 decisions 21번과 같음.
+- 등록과 수정은 한 화면, 경로에 id를 담습니다 (`/edit/0`이 새 구독, `/edit/3`). 안드로이드 decisions 21번과 같음.
 
 ## 6. 문구
 

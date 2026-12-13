@@ -67,7 +67,7 @@
 - **선택:** 조회 화면은 `StreamNotifier`가 freezed 화면 모델을 내보내고 `AsyncValue`로 로딩·에러를 표현. 입력 화면은 `Notifier` + freezed State(입력값, `isSaving`, sealed error)
 - **이유:** `AsyncValue`가 이미 loading / data / error sealed 타입이라 같은 것을 또 만들면 중복. 입력 화면은 "입력 중이면서 저장 중"처럼 동시에 성립하는 값이 있어 union보다 필드가 맞음
 - **버린 대안:** 모든 화면에 `HomeState.loading / success / error` sealed union 직접 정의 (AsyncValue와 중복)
-- **확정 시점:** M3에서 실제 화면을 만들며 다시 확인
+- **M3 확정:** 홈은 동작이 없어서 Notifier 없이 `StreamProvider` + `HomeState.from()`(순수 함수). 등록·수정은 `Notifier` + freezed State (decisions 18번)
 
 ## 11. 날짜는 직접 만든 `LocalDate`로 계산 (2026-12-14)
 
@@ -107,3 +107,26 @@
 - **선택:** `test/support/stream_recorder.dart`로 Stream 값을 모으고, 동작마다 `pumpEventQueue()`로 기다린 뒤 비교
 - **이유:** `emitsInOrder`로 바로 검사했더니, Repository 테스트에서 첫 조회보다 저장이 먼저 끝나 빈 목록을 건너뛰고 실패함. 같은 코드의 DataSource 테스트는 우연히 통과하고 있었음. 실행 순서에 따라 결과가 바뀌는 테스트는 CI에서 가끔 실패해서 신뢰를 잃음
 - **버린 대안:** 첫 값을 무시하는 `emitsThrough` (빈 목록 상태를 검사하지 못함), `Future.delayed`로 기다리기 (느리고 여전히 불안정)
+
+## 17. 홈 화면은 Notifier 없이 StreamProvider (2026-12-14)
+
+- **선택:** `homeStateProvider = StreamProvider.autoDispose`, 계산은 `HomeState.from()` 순수 함수
+- **이유:** 홈에는 상태를 바꾸는 사용자 동작이 없음 (누르면 다른 화면으로 이동할 뿐). 계산을 순수 함수로 빼면 Riverpod 없이 테스트 가능
+- **버린 대안:** `StreamNotifier` (메서드가 없는 빈 클래스가 하나 늘어남)
+
+## 18. 등록·수정은 한 화면, `NotifierProvider.autoDispose.family` (2026-12-14)
+
+- **선택:** 경로 `/edit/0`(새 구독), `/edit/3`(수정). Notifier는 id를 생성자로 받음. 검증은 `EditValidator` 순수 함수
+- **이유:** 두 화면의 입력칸이 같음 (안드로이드 decisions 21번). `autoDispose`로 화면을 닫으면 입력 상태가 사라지고, `family`로 구독마다 따로 상태를 가짐. Riverpod 3에서 `FamilyNotifier`가 없어지고 생성자로 인자를 받는 방식으로 바뀜
+- **입력값:** 금액은 글자 그대로 State에 두고 저장할 때 숫자로 바꿈. 바꾸다 실패해도 사용자가 친 글자가 사라지지 않음 (안드로이드 decisions 22번)
+
+## 19. Riverpod 3 자동 재시도를 끔 (2026-12-14)
+
+- **선택:** `ProviderScope(retry: noRetry)`
+- **이유:** Riverpod 3은 에러가 난 provider를 자동으로 최대 10번 다시 실행함. DB 오류는 다시 해도 대개 같고, 통신 실패는 Repository가 캐시로 대신함. 재시도가 화면 모르게 반복되면 에러 화면이 늦게 뜨고, 위젯 테스트에 타이머가 남음
+- **버린 대안:** 기본 재시도 유지 (원인 파악이 어려워짐)
+
+## 20. 경로 문자열(`app_routes.dart`)과 라우터(`app_router.dart`)를 나눔 (2026-12-14)
+
+- **선택:** 화면은 `AppRoutes.edit(id)`만 import
+- **이유:** `app_router.dart`는 모든 화면을 import함. 화면이 그 파일을 import하면 순환 참조가 생김

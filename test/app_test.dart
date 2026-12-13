@@ -1,13 +1,124 @@
+// 앱 전체 흐름 테스트. 실제 화면과 라우터를 쓰고, 저장소와 오늘 날짜만 가짜로 바꿉니다.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:subday/app.dart';
+import 'package:subday/di/core_providers.dart';
+import 'package:subday/di/repository_providers.dart';
+import 'package:subday/domain/model/billing_cycle.dart';
+import 'package:subday/domain/model/money.dart';
+import 'package:subday/domain/model/subscription.dart';
+import 'package:subday/domain/time/local_date.dart';
+
+import 'fakes/fake_subscription_repository.dart';
+import 'fakes/fixed_clock.dart';
 
 void main() {
-  testWidgets('앱을 켜면 홈 화면이 보인다', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: SubDayApp()));
+  late FakeSubscriptionRepository repository;
+
+  Future<void> startApp(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: noRetry,
+        overrides: [
+          subscriptionRepositoryProvider.overrideWithValue(repository),
+          clockProvider.overrideWithValue(FixedClock(DateTime(2026, 3, 10))),
+        ],
+        child: const SubDayApp(),
+      ),
+    );
     await tester.pumpAndSettle();
+  }
+
+  setUp(() => repository = FakeSubscriptionRepository());
+
+  testWidgets('구독이 없으면 안내 문구가 보인다', (tester) async {
+    await startApp(tester);
 
     expect(find.text('SubDay'), findsOneWidget);
     expect(find.text('등록된 구독이 없어요'), findsOneWidget);
   });
+
+  testWidgets('목록은 결제일이 가까운 순, 위에 이번 달 지출', (tester) async {
+    repository = FakeSubscriptionRepository([
+      _sub(1, '유튜브', LocalDate(2026, 1, 25), 14900), // 3/25, D-15
+      _sub(2, '넷플릭스', LocalDate(2026, 1, 12), 17000), // 3/12, D-2
+    ]);
+    await startApp(tester);
+
+    expect(find.text('31,900원'), findsOneWidget);
+    expect(find.text('D-2'), findsOneWidget);
+    expect(find.text('3월 12일 (목)'), findsOneWidget);
+    final netflixY = tester.getTopLeft(find.text('넷플릭스')).dy;
+    final youtubeY = tester.getTopLeft(find.text('유튜브')).dy;
+    expect(netflixY, lessThan(youtubeY));
+  });
+
+  testWidgets('추가 → 저장하면 홈으로 돌아와 목록에 보인다', (tester) async {
+    await startApp(tester);
+
+    await tester.tap(find.text('구독 추가'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('edit_name')), '넷플릭스');
+    await tester.enterText(find.byKey(const Key('edit_amount')), '17000');
+    await tester.tap(find.byKey(const Key('edit_save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('넷플릭스'), findsOneWidget);
+    expect(find.text('매달 17,000원'), findsOneWidget);
+    expect(find.text('오늘'), findsOneWidget, reason: '첫 결제일 기본값 = 오늘');
+  });
+
+  testWidgets('이름 없이 저장하면 입력칸에 에러가 보이고 저장하지 않는다', (tester) async {
+    await startApp(tester);
+
+    await tester.tap(find.text('구독 추가'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('edit_save')));
+    await tester.pump();
+
+    expect(find.text('이름을 입력해 주세요'), findsOneWidget);
+    expect(repository.saveCount, 0);
+  });
+
+  testWidgets('목록을 누르면 기존 값이 채워지고, 삭제하면 목록에서 사라진다', (tester) async {
+    repository = FakeSubscriptionRepository([
+      _sub(1, '넷플릭스', LocalDate(2026, 1, 15), 17000),
+    ]);
+    await startApp(tester);
+
+    await tester.tap(find.text('넷플릭스'));
+    await tester.pumpAndSettle();
+    expect(find.text('구독 수정'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('edit_name')))
+          .controller
+          ?.text,
+      '넷플릭스',
+    );
+
+    await tester.tap(find.byKey(const Key('edit_delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('edit_delete_confirm')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('등록된 구독이 없어요'), findsOneWidget);
+  });
+
+  testWidgets('목록을 불러오지 못하면 에러 문구가 보인다', (tester) async {
+    repository = FakeSubscriptionRepository()..failReads = true;
+    await startApp(tester);
+
+    expect(find.text('목록을 불러오지 못했어요'), findsOneWidget);
+  });
 }
+
+Subscription _sub(int id, String name, LocalDate first, int won) =>
+    Subscription(
+      id: id,
+      name: name,
+      price: Money.krw(won),
+      billingCycle: BillingCycle.monthly,
+      firstBillingDate: first,
+    );

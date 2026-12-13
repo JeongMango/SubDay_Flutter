@@ -1,12 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:subday/core/router/app_routes.dart';
+import 'package:subday/feature/edit/edit_screen.dart';
 import 'package:subday/feature/home/home_screen.dart';
 
-/// 화면 경로 모음. feature끼리는 서로 import하지 않고, 화면 이동은 여기서만 연결합니다.
-abstract final class AppRoutes {
-  static const home = '/';
-}
-
+/// 경로와 화면을 연결합니다. feature끼리는 서로 모르고, 여기서만 이어집니다.
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: AppRoutes.home,
@@ -14,6 +12,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.home,
         builder: (context, state) => const HomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.editPattern,
+        builder: (context, state) => EditScreen(
+          subscriptionId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+        ),
       ),
     ],
   );

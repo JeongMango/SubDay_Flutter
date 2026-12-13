@@ -32,7 +32,7 @@
 2. [ ] `xxx_state.dart`: 조회 화면은 화면 모델, 입력 화면은 입력값 + 동작 플래그 + sealed error
 3. [ ] `xxx_notifier.dart`: Repository는 `di/repository_providers.dart`에서 받기
 4. [ ] `xxx_screen.dart`: 그리기만, 콜백은 Notifier 함수로
-5. [ ] `core/router/app_router.dart`에 경로 추가, 다른 화면에서는 경로로 이동
+5. [ ] `core/router/app_routes.dart`에 경로, `app_router.dart`에 화면 연결. 다른 화면에서는 경로로 이동
 6. [ ] 테스트: Notifier (Fake Repository) + 필요하면 위젯 테스트
 7. [ ] 형식 → 분석 → 테스트 (architecture_test 포함)
 
