@@ -46,19 +46,22 @@ data/datasource/local/...             data/datasource/remote/...          (가�
 ```dart
 // data/datasource/remote/exchange_rate_remote_datasource.dart
 abstract interface class ExchangeRateRemoteDataSource {
-  Future<ExchangeRateResponseDto> fetchLatest({required String base});
+  Future<ExchangeRateResponseDto> fetchLatestUsdBased();
 }
 
 class ExchangeRateRemoteDataSourceImpl implements ExchangeRateRemoteDataSource {
   ExchangeRateRemoteDataSourceImpl(this._client);
   final ApiClient _client;
 
-  static const _latestPath = '/latest';
+  static const _latestUsdPath = '/v6/latest/USD';
 
   @override
-  Future<ExchangeRateResponseDto> fetchLatest({required String base}) async {
-    final json = await _client.get(_latestPath, queryParameters: {'base': base});
-    return ExchangeRateResponseDto.fromJson(json); // 모양이 다르면 ParseException으로 바꿈 (02-5장)
+  Future<ExchangeRateResponseDto> fetchLatestUsdBased() async {
+    final json = await _client.getJson(_latestUsdPath);
+    // fromJson이 던지는 TypeError 등을 ParseException으로 바꿈
+    final dto = parseDto(json, ExchangeRateResponseDto.fromJson);
+    if (!dto.isSuccess) throw AppException.server(statusCode: 200, message: dto.errorType);
+    return dto;
   }
 }
 ```
@@ -83,9 +86,11 @@ abstract interface class SubscriptionLocalDataSource {
 @freezed
 abstract class ExchangeRateResponseDto with _$ExchangeRateResponseDto {
   const factory ExchangeRateResponseDto({
-    required String base,
-    required Map<String, double> rates,
-    @JsonKey(name: 'time_last_update_unix') required int updatedAtUnix,
+    required String result,
+    @JsonKey(name: 'base_code') String? baseCode,
+    @JsonKey(name: 'time_last_update_unix') int? timeLastUpdateUnix,
+    @Default(<String, double>{}) Map<String, double> rates,
+    @JsonKey(name: 'error-type') String? errorType,
   }) = _ExchangeRateResponseDto;
 
   factory ExchangeRateResponseDto.fromJson(Map<String, Object?> json) =>
@@ -103,11 +108,11 @@ abstract class ExchangeRateResponseDto with _$ExchangeRateResponseDto {
 ```dart
 // data/mapper/exchange_rate_mapper.dart
 extension ExchangeRateDtoMapper on ExchangeRateResponseDto {
-  ExchangeRate toDomain() => ExchangeRate(
-        base: Currency.fromCode(base),
-        rates: { for (final e in rates.entries) Currency.fromCode(e.key): e.value },
-        updatedAt: DateTime.fromMillisecondsSinceEpoch(updatedAtUnix * 1000, isUtc: true),
-      );
+  ExchangeRates toDomain() {
+    final krwPerBase = rates['KRW'] ?? (throw AppException.parse(...));
+    // USD 기준 응답 → 교차 환율: 1 EUR = (1 USD의 원화) / (1 USD의 유로)
+    ...
+  }
 }
 ```
 
@@ -123,22 +128,29 @@ class ExchangeRateRepositoryImpl implements ExchangeRateRepository {
   final ExchangeRateLocalDataSource _local;
 
   @override
-  Future<Result<ExchangeRate>> getLatest() async {
+  Future<Result<ExchangeRates>> getLatest() async {
+    final cached = await _local.read();
+    if (cached != null && _isFresh(cached)) {           // 서버의 다음 갱신 시각 전이면 통신 안 함
+      return guard(() async => cached.toDomain(), otherwise: _unknown);
+    }
     try {
-      final dto = await _remote.fetchLatest(base: 'KRW');
-      await _local.save(dto);                 // 마지막 환율 캐시
-      return Result.success(dto.toDomain());
-    } on AppException catch (e) {
-      final cached = await _local.read();     // 원격 실패 → 캐시로 대체
-      return cached != null ? Result.success(cached.toDomain()) : Result.failure(e);
+      final fresh = await _remote.fetchLatestUsdBased();
+      final rates = fresh.toDomain();                   // 모양이 이상하면 저장 전에 실패
+      await _local.save(fresh);                         // DTO를 toJson으로 캐시
+      return Result.success(rates);
+    } on Object catch (e) {
+      if (cached != null) {                             // 원격 실패 → 예전 캐시로 대체
+        return guard(() async => cached.toDomain(), otherwise: _unknown);
+      }
+      return Result.failure(toAppException(e, otherwise: _unknown));
     }
   }
 }
 ```
 
 - 반환 타입은 `Result<T>`(한 번 조회·저장) 또는 `Stream<T>`(계속 관찰)입니다.
-- 한 번 조회·저장은 `guard(() => ...)`로 감쌉니다. 예외를 `toAppException`으로 바꿔 `Failure`에 담습니다 (`data/repository/subscription_repository_impl.dart`).
-- Stream은 `.handleError((Object e) => throw toAppException(e))`로 에러 종류만 바꿔서 그대로 보냅니다. 화면에서는 `AsyncError`가 됩니다.
+- 한 번 조회·저장은 `guard(() => ..., otherwise: ...)`로 감쌉니다 (`data/repository/repository_guard.dart`). `AppException`이 아닌 예외를 어떤 종류로 볼지(`otherwise`)는 Repository가 정합니다. 구독 저장소는 `database`, 환율은 `unknown`.
+- Stream은 `.handleError((Object e) => throw toAppException(e, otherwise: ...))`로 에러 종류만 바꿔서 그대로 보냅니다. 화면에서는 `AsyncError`가 됩니다.
 - DB 저장 형식: 날짜는 `2026-03-15` 문자열, enum은 이름(`monthly`, `KRW`). DB 값이 이상하면 mapper가 `ParseException`을 던집니다.
 - 예외는 Repository에서 멈춥니다. 화면 쪽 Notifier에는 `try-catch`가 없어야 합니다.
 
@@ -152,13 +164,14 @@ final exchangeRateRepositoryProvider = Provider<ExchangeRateRepository>((ref) {
   return ExchangeRateRepositoryImpl(
     ref.watch(exchangeRateRemoteDataSourceProvider),
     ref.watch(exchangeRateLocalDataSourceProvider),
+    ref.watch(clockProvider),
   );
 });
 ```
 
 | 파일 | 담는 것 |
 |---|---|
-| `di/core_providers.dart` | Dio, ApiClient, AppDatabase, Clock |
+| `di/core_providers.dart` | ApiClient, AppDatabase, SharedPreferencesAsync, Clock |
 | `di/datasource_providers.dart` | DataSource 구현 |
 | `di/repository_providers.dart` | Repository 구현 (화면은 이 파일만 import) |
 

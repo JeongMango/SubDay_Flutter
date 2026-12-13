@@ -1,12 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:subday/core/designsystem/format/display_format.dart';
 import 'package:subday/domain/billing/currency_converter.dart';
+import 'package:subday/domain/time/local_date.dart';
 
 /// 이번 달 예상 지출
 class MonthlyTotalCard extends StatelessWidget {
-  const MonthlyTotalCard({super.key, required this.total});
+  const MonthlyTotalCard({super.key, required this.total, this.ratesUpdatedAt});
 
   final KrwTotal total;
+
+  /// 외화를 환산했을 때만 있음
+  final DateTime? ratesUpdatedAt;
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +29,14 @@ class MonthlyTotalCard extends StatelessWidget {
               DisplayFormat.won(total.won),
               style: theme.textTheme.headlineMedium,
             ),
+            if (ratesUpdatedAt case final updatedAt?) ...[
+              const SizedBox(height: 4),
+              Text(
+                '환율 ${DisplayFormat.date(LocalDate.fromDateTime(updatedAt.toLocal()))} 기준'
+                ' · Rates By Exchange Rate API',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
             if (missing.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(

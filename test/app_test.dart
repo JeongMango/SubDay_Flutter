@@ -6,15 +6,18 @@ import 'package:subday/app.dart';
 import 'package:subday/di/core_providers.dart';
 import 'package:subday/di/repository_providers.dart';
 import 'package:subday/domain/model/billing_cycle.dart';
+import 'package:subday/domain/model/currency.dart';
 import 'package:subday/domain/model/money.dart';
 import 'package:subday/domain/model/subscription.dart';
 import 'package:subday/domain/time/local_date.dart';
 
+import 'fakes/fake_exchange_rate_repository.dart';
 import 'fakes/fake_subscription_repository.dart';
 import 'fakes/fixed_clock.dart';
 
 void main() {
   late FakeSubscriptionRepository repository;
+  late FakeExchangeRateRepository exchangeRates;
 
   Future<void> startApp(WidgetTester tester) async {
     await tester.pumpWidget(
@@ -22,6 +25,7 @@ void main() {
         retry: noRetry,
         overrides: [
           subscriptionRepositoryProvider.overrideWithValue(repository),
+          exchangeRateRepositoryProvider.overrideWithValue(exchangeRates),
           clockProvider.overrideWithValue(FixedClock(DateTime(2026, 3, 10))),
         ],
         child: const SubDayApp(),
@@ -30,7 +34,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  setUp(() => repository = FakeSubscriptionRepository());
+  setUp(() {
+    repository = FakeSubscriptionRepository();
+    exchangeRates = FakeExchangeRateRepository.usd1400();
+  });
 
   testWidgets('구독이 없으면 안내 문구가 보인다', (tester) async {
     await startApp(tester);
@@ -104,6 +111,51 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('등록된 구독이 없어요'), findsOneWidget);
+  });
+
+  testWidgets('외화 구독은 원화로 환산해 합계에 넣고 기준일을 보여 준다', (tester) async {
+    repository = FakeSubscriptionRepository([
+      _sub(1, '넷플릭스', LocalDate(2026, 1, 12), 17000),
+      Subscription(
+        id: 2,
+        name: 'ChatGPT',
+        price: const Money(2000, Currency.usd),
+        billingCycle: BillingCycle.monthly,
+        firstBillingDate: LocalDate(2026, 1, 20),
+      ),
+    ]);
+    await startApp(tester);
+
+    expect(find.text(r'매달 $20.00 · 약 28,000원'), findsOneWidget);
+    expect(find.text('45,000원'), findsOneWidget);
+    expect(find.textContaining('환율 3월 9일 (월) 기준'), findsOneWidget);
+  });
+
+  testWidgets('환율을 받지 못하면 외화는 합계에서 빼고 알린다', (tester) async {
+    exchangeRates.rates = null;
+    repository = FakeSubscriptionRepository([
+      Subscription(
+        id: 1,
+        name: 'ChatGPT',
+        price: const Money(2000, Currency.usd),
+        billingCycle: BillingCycle.monthly,
+        firstBillingDate: LocalDate(2026, 1, 20),
+      ),
+    ]);
+    await startApp(tester);
+
+    expect(find.text('0원'), findsOneWidget);
+    expect(find.text('USD 환율 정보가 없어 합계에서 뺐어요'), findsOneWidget);
+  });
+
+  testWidgets('원화 구독뿐이면 환율을 요청하지 않는다', (tester) async {
+    repository = FakeSubscriptionRepository([
+      _sub(1, '넷플릭스', LocalDate(2026, 1, 12), 17000),
+    ]);
+    await startApp(tester);
+
+    expect(find.text('넷플릭스'), findsOneWidget);
+    expect(exchangeRates.calls, 0);
   });
 
   testWidgets('목록을 불러오지 못하면 에러 문구가 보인다', (tester) async {

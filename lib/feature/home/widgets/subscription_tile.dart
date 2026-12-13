@@ -19,7 +19,8 @@ class SubscriptionTile extends StatelessWidget {
       title: Text(subscription.name),
       subtitle: Text(
         '${DisplayFormat.cycle(subscription.billingCycle)} '
-        '${DisplayFormat.money(subscription.price)}',
+        '${DisplayFormat.money(subscription.price)}'
+        '${item.krwPrice == null ? '' : ' · 약 ${DisplayFormat.won(item.krwPrice!)}'}',
       ),
       trailing: Column(
         mainAxisAlignment: MainAxisAlignment.center,

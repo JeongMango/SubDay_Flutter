@@ -2,6 +2,7 @@ import 'package:subday/core/error/app_exception.dart';
 import 'package:subday/core/error/result.dart';
 import 'package:subday/data/datasource/local/subscription_local_datasource.dart';
 import 'package:subday/data/mapper/subscription_mapper.dart';
+import 'package:subday/data/repository/repository_guard.dart';
 import 'package:subday/domain/model/subscription.dart';
 import 'package:subday/domain/repository/subscription_repository.dart';
 
@@ -17,33 +18,27 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     return _local
         .watchAll()
         .map((rows) => [for (final row in rows) row.toDomain()])
-        .handleError((Object e) => throw toAppException(e));
+        .handleError(
+          (Object e) => throw toAppException(e, otherwise: _database),
+        );
   }
 
   @override
-  Future<Result<Subscription?>> getSubscription(int id) =>
-      guard(() async => (await _local.findById(id))?.toDomain());
+  Future<Result<Subscription?>> getSubscription(int id) => guard(
+    () async => (await _local.findById(id))?.toDomain(),
+    otherwise: _database,
+  );
 
   @override
-  Future<Result<int>> saveSubscription(Subscription subscription) =>
-      guard(() => _local.upsert(subscription.toCompanion()));
+  Future<Result<int>> saveSubscription(Subscription subscription) => guard(
+    () => _local.upsert(subscription.toCompanion()),
+    otherwise: _database,
+  );
 
   @override
   Future<Result<void>> deleteSubscription(int id) =>
-      guard(() => _local.deleteById(id));
+      guard(() => _local.deleteById(id), otherwise: _database);
 }
 
-/// 실행하고, 성공은 [Success], 예외는 [Failure]로 바꿉니다.
-Future<Result<T>> guard<T>(Future<T> Function() action) async {
-  try {
-    return Result.success(await action());
-  } on Object catch (e) {
-    return Result.failure(toAppException(e));
-  }
-}
-
-/// 바깥 예외를 [AppException]으로. 이미 [AppException]이면 그대로.
-AppException toAppException(Object error) => switch (error) {
-  AppException() => error,
-  _ => AppException.database(message: error.toString()),
-};
+AppException _database(Object e) =>
+    AppException.database(message: e.toString());

@@ -58,6 +58,41 @@ void main() {
     expect(withRates.monthlyTotal.missingRates, isEmpty);
   });
 
+  test('외화 구독은 원화 환산액과 환율 기준 시각을 함께 준다', () {
+    final updatedAt = DateTime.utc(2026, 3, 9);
+    final state = HomeState.from(
+      [
+        _sub(1, '넷플릭스', first: LocalDate(2026, 1, 15)),
+        _sub(
+          2,
+          'ChatGPT',
+          first: LocalDate(2026, 1, 20),
+          price: const Money(2000, Currency.usd),
+        ),
+      ],
+      today: today,
+      rates: ExchangeRates(
+        krwPerUnit: {Currency.usd: 1400},
+        updatedAt: updatedAt,
+      ),
+    );
+
+    final byName = {for (final i in state.items) i.subscription.name: i};
+    expect(byName['ChatGPT']?.krwPrice, 28000);
+    expect(byName['넷플릭스']?.krwPrice, isNull, reason: '원화는 환산하지 않음');
+    expect(state.ratesUpdatedAt, updatedAt);
+  });
+
+  test('원화 구독뿐이면 환율 기준 시각을 보여 주지 않는다', () {
+    final state = HomeState.from(
+      [_sub(1, '넷플릭스', first: LocalDate(2026, 1, 15))],
+      today: today,
+      rates: ExchangeRates(krwPerUnit: const {}, updatedAt: DateTime.utc(2026)),
+    );
+
+    expect(state.ratesUpdatedAt, isNull);
+  });
+
   test('구독이 없으면 빈 목록, 합계 0원', () {
     final state = HomeState.from([], today: today);
 

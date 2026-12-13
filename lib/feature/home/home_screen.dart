@@ -48,7 +48,10 @@ class _HomeContent extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 96), // FAB에 가리지 않게
       children: [
-        MonthlyTotalCard(total: state.monthlyTotal),
+        MonthlyTotalCard(
+          total: state.monthlyTotal,
+          ratesUpdatedAt: state.ratesUpdatedAt,
+        ),
         for (final item in state.items)
           SubscriptionTile(
             item: item,
