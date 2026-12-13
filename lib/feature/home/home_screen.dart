@@ -14,7 +14,17 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('SubDay')),
+      appBar: AppBar(
+        title: const Text('SubDay'),
+        actions: [
+          IconButton(
+            key: const Key('home_settings'),
+            tooltip: '설정',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push(AppRoutes.settings),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(AppRoutes.editNew),
         icon: const Icon(Icons.add),

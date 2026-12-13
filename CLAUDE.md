@@ -60,6 +60,7 @@ test/                     lib와 같은 구조
 - `feature`는 `data`를 import하지 않습니다. Repository는 `di`의 provider로 받습니다.
 - `feature`끼리는 서로 import하지 않습니다. 화면 이동은 `core/router`가 연결합니다.
 - `data`는 `feature`를 import하지 않습니다.
+- `notification`은 `feature`, `data`, `di`를 import하지 않습니다. 계산은 domain(`ReminderPlanner`), 연결은 `di/notification_providers.dart`.
 - DTO(서버·DB 모양)는 `data` 밖으로 나가지 않습니다. Repository 구현에서 domain 모델로 바꿔서 넘깁니다.
 
 그 밖의 규칙:

@@ -2,6 +2,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:subday/domain/model/billing_cycle.dart';
 import 'package:subday/domain/model/money.dart';
+import 'package:subday/domain/model/notification_settings.dart';
 import 'package:subday/domain/model/subscription.dart';
 import 'package:subday/domain/reminder/reminder_planner.dart';
 import 'package:subday/domain/time/local_date.dart';
@@ -108,6 +109,115 @@ void main() {
         ReminderPlanner.nextRunAt(DateTime(2026, 10, 31, 22), nine),
         DateTime(2026, 11, 1, 9),
       );
+    });
+  });
+  group('예약할 알림 목록 (plan)', () {
+    const oneDayAtNine = NotificationSettings();
+    // 매달 31일 결제 → 10/31, 11/30(말일), 12/31
+    final monthEnd = _subscription(1, first: LocalDate(2026, 1, 31));
+
+    test('구독마다 앞으로 3회차를 결제일 하루 전 9시로 예약한다', () {
+      final planned = ReminderPlanner.plan(
+        [monthEnd],
+        now: DateTime(2026, 10, 28, 12),
+        settings: oneDayAtNine,
+      );
+
+      expect(planned.map((p) => p.notifyAt), [
+        DateTime(2026, 10, 30, 9),
+        DateTime(2026, 11, 29, 9),
+        DateTime(2026, 12, 30, 9),
+      ]);
+      expect(planned.map((p) => p.billingDate), [
+        LocalDate(2026, 10, 31),
+        LocalDate(2026, 11, 30),
+        LocalDate(2026, 12, 31),
+      ]);
+      expect(planned.every((p) => p.daysUntilBilling == 1), isTrue);
+    });
+
+    test('알림 번호는 구독 id × 10 + 회차라서 다시 계산해도 같다', () {
+      final planned = ReminderPlanner.plan(
+        [monthEnd, _subscription(7, first: LocalDate(2026, 1, 5))],
+        now: DateTime(2026, 10, 28, 12),
+        settings: oneDayAtNine,
+      );
+
+      expect(planned.map((p) => p.id).toSet(), {10, 11, 12, 70, 71, 72});
+    });
+
+    test('오늘 알림 시각이 이미 지났으면 그 회차는 건너뛰고 다음 회차부터 3개', () {
+      final planned = ReminderPlanner.plan(
+        [monthEnd],
+        now: DateTime(2026, 10, 30, 9), // 10/30 9:00 정각 = 이미 지난 것으로 봄
+        settings: oneDayAtNine,
+      );
+
+      expect(planned.first.notifyAt, DateTime(2026, 11, 29, 9));
+      expect(planned, hasLength(3));
+      expect(planned.first.id, 10, reason: '건너뛴 회차는 번호를 쓰지 않는다');
+    });
+
+    test('오늘 알림 시각 전이면 오늘 알림도 예약한다', () {
+      final planned = ReminderPlanner.plan(
+        [monthEnd],
+        now: DateTime(2026, 10, 30, 8, 59),
+        settings: oneDayAtNine,
+      );
+
+      expect(planned.first.notifyAt, DateTime(2026, 10, 30, 9));
+    });
+
+    test('당일 알림, 저녁 8시 30분 설정', () {
+      final planned = ReminderPlanner.plan(
+        [monthEnd],
+        now: DateTime(2026, 10, 28, 12),
+        settings: const NotificationSettings(
+          daysBefore: 0,
+          time: LocalTime(20, 30),
+        ),
+      );
+
+      expect(planned.first.notifyAt, DateTime(2026, 10, 31, 20, 30));
+      expect(planned.first.daysUntilBilling, 0);
+    });
+
+    test('여러 구독은 알림 시각 순으로 섞어서 돌려준다', () {
+      final planned = ReminderPlanner.plan(
+        [monthEnd, _subscription(2, first: LocalDate(2026, 1, 15))],
+        now: DateTime(2026, 10, 28, 12),
+        settings: oneDayAtNine,
+      );
+
+      final times = planned.map((p) => p.notifyAt).toList();
+      expect(times, [...times]..sort());
+      expect(planned.first.subscription.id, 1); // 10/30
+      expect(planned[1].subscription.id, 2); // 11/14
+    });
+
+    test('알림이 꺼져 있으면 빈 목록 (예약을 모두 지움)', () {
+      final planned = ReminderPlanner.plan(
+        [monthEnd],
+        now: DateTime(2026, 10, 28, 12),
+        settings: const NotificationSettings(enabled: false),
+      );
+
+      expect(planned, isEmpty);
+    });
+
+    test('무료 체험 중이면 체험 종료일 결제부터 알린다', () {
+      final trial = _subscription(
+        1,
+        first: LocalDate(2026, 1, 31),
+      ).copyWith(freeTrialEndDate: LocalDate(2026, 11, 20));
+
+      final planned = ReminderPlanner.plan(
+        [trial],
+        now: DateTime(2026, 10, 28, 12),
+        settings: oneDayAtNine,
+      );
+
+      expect(planned.first.billingDate, LocalDate(2026, 11, 20));
     });
   });
 }

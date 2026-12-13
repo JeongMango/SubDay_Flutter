@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subday/app.dart';
 import 'package:subday/di/core_providers.dart';
+import 'package:subday/di/notification_providers.dart';
 import 'package:subday/di/repository_providers.dart';
 import 'package:subday/domain/model/billing_cycle.dart';
 import 'package:subday/domain/model/currency.dart';
@@ -12,12 +13,16 @@ import 'package:subday/domain/model/subscription.dart';
 import 'package:subday/domain/time/local_date.dart';
 
 import 'fakes/fake_exchange_rate_repository.dart';
+import 'fakes/fake_notification_scheduler.dart';
+import 'fakes/fake_settings_repository.dart';
 import 'fakes/fake_subscription_repository.dart';
 import 'fakes/fixed_clock.dart';
 
 void main() {
   late FakeSubscriptionRepository repository;
   late FakeExchangeRateRepository exchangeRates;
+  late FakeSettingsRepository settings;
+  late FakeNotificationScheduler scheduler;
 
   Future<void> startApp(WidgetTester tester) async {
     await tester.pumpWidget(
@@ -26,6 +31,8 @@ void main() {
         overrides: [
           subscriptionRepositoryProvider.overrideWithValue(repository),
           exchangeRateRepositoryProvider.overrideWithValue(exchangeRates),
+          settingsRepositoryProvider.overrideWithValue(settings),
+          notificationSchedulerProvider.overrideWithValue(scheduler),
           clockProvider.overrideWithValue(FixedClock(DateTime(2026, 3, 10))),
         ],
         child: const SubDayApp(),
@@ -37,6 +44,8 @@ void main() {
   setUp(() {
     repository = FakeSubscriptionRepository();
     exchangeRates = FakeExchangeRateRepository.usd1400();
+    settings = FakeSettingsRepository();
+    scheduler = FakeNotificationScheduler();
   });
 
   testWidgets('구독이 없으면 안내 문구가 보인다', (tester) async {
@@ -163,6 +172,79 @@ void main() {
     await startApp(tester);
 
     expect(find.text('목록을 불러오지 못했어요'), findsOneWidget);
+  });
+
+  group('결제 알림', () {
+    testWidgets('구독을 추가하면 알림이 예약된다', (tester) async {
+      await startApp(tester);
+      expect(scheduler.scheduled, isEmpty);
+      expect(scheduler.permissionRequests, 0, reason: '빈 앱에서는 권한을 묻지 않는다');
+
+      await tester.tap(find.text('구독 추가'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('edit_name')), '넷플릭스');
+      await tester.enterText(find.byKey(const Key('edit_amount')), '17000');
+      await tester.tap(find.byKey(const Key('edit_save')));
+      await tester.pumpAndSettle();
+
+      // 첫 결제일 = 오늘(3/10) → 다음 결제 4/10, 하루 전 9시
+      expect(scheduler.scheduled.first.notifyAt, DateTime(2026, 4, 9, 9));
+      expect(scheduler.scheduled.first.subscription.name, '넷플릭스');
+      expect(scheduler.permissionRequests, 1);
+    });
+
+    testWidgets('설정에서 며칠 전을 바꾸면 다시 예약하고, 끄면 모두 지운다', (tester) async {
+      repository = FakeSubscriptionRepository([
+        _sub(1, '넷플릭스', LocalDate(2026, 1, 20), 17000), // 3/20
+      ]);
+      await startApp(tester);
+      expect(scheduler.scheduled.first.notifyAt, DateTime(2026, 3, 19, 9));
+
+      await tester.tap(find.byKey(const Key('home_settings')));
+      await tester.pumpAndSettle();
+      expect(find.text('오전 9:00'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('settings_days_3')));
+      await tester.pumpAndSettle();
+      expect(settings.current.daysBefore, 3);
+      expect(scheduler.scheduled.first.notifyAt, DateTime(2026, 3, 17, 9));
+
+      await tester.tap(find.byKey(const Key('settings_enabled')));
+      await tester.pumpAndSettle();
+      expect(settings.current.enabled, isFalse);
+      expect(scheduler.scheduled, isEmpty);
+      expect(
+        find.byKey(const Key('settings_days_3')),
+        findsNothing,
+        reason: '꺼져 있으면 세부 설정을 숨긴다',
+      );
+    });
+
+    testWidgets('알림 권한이 없으면 안내가 보이고, 허용하면 사라진다', (tester) async {
+      scheduler = FakeNotificationScheduler(permitted: false);
+      await startApp(tester);
+
+      await tester.tap(find.byKey(const Key('home_settings')));
+      await tester.pumpAndSettle();
+      expect(find.text('알림 권한이 꺼져 있어요'), findsOneWidget);
+
+      await tester.tap(find.text('허용'));
+      await tester.pumpAndSettle();
+      expect(find.text('알림 권한이 꺼져 있어요'), findsNothing);
+    });
+
+    testWidgets('설정 저장에 실패하면 안내가 보이고 값은 그대로', (tester) async {
+      await startApp(tester);
+      await tester.tap(find.byKey(const Key('home_settings')));
+      await tester.pumpAndSettle();
+
+      settings.failNextSave = true;
+      await tester.tap(find.byKey(const Key('settings_days_7')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('설정을 저장하지 못했어요'), findsOneWidget);
+      expect(settings.current.daysBefore, 1);
+    });
   });
 }
 

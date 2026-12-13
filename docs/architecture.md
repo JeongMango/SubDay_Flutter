@@ -66,7 +66,8 @@ ApiClient → Repository → Notifier → View
 | 계층 | 아는 것 | 모르는 것 |
 |---|---|---|
 | `feature` | domain, di, core(router, designsystem) | data |
-| `di` | data, domain, core | feature |
+| `di` | data, domain, core, notification | feature |
+| `notification` | domain, core | feature, data, di |
 | `data` | domain, core | feature |
 | `domain` | `core/error`만 | Flutter, 통신, DB, 나머지 전부 |
 
@@ -80,7 +81,8 @@ ApiClient → Repository → Notifier → View
 | `core:data` (Room, DataStore) | `lib/data/` + `lib/core/database/` |
 | Hilt `DataModule` | `lib/di/` |
 | `core:designsystem` | `lib/core/designsystem/` |
-| `core:notification` | `lib/notification/` |
+| `core:notification` (WorkManager `ReminderWorker`) | `lib/notification/` (`ReminderSync` + 미리 예약, decisions 26) |
+| DataStore 설정 | `SettingsRepository` + `SharedPreferencesAsync` |
 | `feature:*` (Screen, ViewModel, UiState) | `lib/feature/*` (Screen, Notifier, State) |
 | 모듈 경계 = 컴파일 에러 | 폴더 경계 = `architecture_test` 실패 |
 | `build-logic` 컨벤션 플러그인 | `analysis_options.yaml` (Flutter는 공통 빌드 설정이 적음) |

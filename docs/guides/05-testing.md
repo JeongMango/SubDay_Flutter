@@ -13,7 +13,8 @@
 | 통합 | Local DataSource + Drift | `test/data/datasource/` | 메모리 DB (`NativeDatabase.memory()`) |
 | 단위 | Remote DataSource, ApiClient | `test/core/network/` | 가짜 `HttpClientAdapter` |
 | 단위 | Notifier | `test/feature/` | `ProviderContainer.test` + Fake Repository |
-| 위젯 | 앱 전체 흐름 (추가 → 홈 → 수정 → 삭제) | `test/app_test.dart` | 실제 화면·라우터 + Fake Repository + FixedClock |
+| 위젯 | 앱 전체 흐름 (추가 → 홈 → 수정 → 삭제, 알림 설정) | `test/app_test.dart` | 실제 화면·라우터 + Fake Repository + FixedClock |
+| 단위 | 알림 예약 동기화, 알림 문구 | `test/notification/` | 가짜 예약기(`FakeNotificationScheduler`)가 "지금 예약된 목록"을 들고 있음 |
 
 - **결제일·금액 계산은 100% 통과가 목표입니다.** 나머지는 주요 시나리오만. 커버리지 숫자에 집착하지 않습니다.
 - `test/` 폴더 구조는 `lib/`와 같게 둡니다.
@@ -33,7 +34,7 @@ class FakeSubscriptionRepository implements SubscriptionRepository {
 }
 ```
 
-- Fake는 `test/fakes/`에 한 벌만 둡니다 (`FakeSubscriptionRepository`, `FixedClock`). `failNextWrite`, `failReads`로 실패 상황을 흉내 냅니다. (안드로이드는 모듈마다 복사해야 했지만 Flutter는 한 패키지라 공유 가능)
+- Fake는 `test/fakes/`에 한 벌만 둡니다 (`FakeSubscriptionRepository`, `FakeExchangeRateRepository`, `FakeSettingsRepository`, `FakeNotificationScheduler`, `FixedClock`). `failNextWrite`, `failReads`로 실패 상황을 흉내 냅니다. (안드로이드는 모듈마다 복사해야 했지만 Flutter는 한 패키지라 공유 가능)
 
 ## 3. Notifier 테스트 공식 (Riverpod 3)
 

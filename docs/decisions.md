@@ -161,3 +161,35 @@
 
 - **선택:** `guard(..., otherwise: ...)`. 구독 저장소는 `database`, 환율 저장소는 `unknown`
 - **이유:** 처음에는 공용 함수가 모르는 예외를 전부 `database`로 분류했는데, 환율 쪽에 그대로 쓰면 통신 문제가 "DB 오류"로 보고됨
+
+## 26. 알림은 "매일 깨어나 확인" 대신 "앞으로 3회차를 미리 예약" (2026-12-14)
+
+- **선택:** `ReminderPlanner.plan()`이 구독마다 앞으로 3회차의 알림 시각을 계산하고, `flutter_local_notifications`의 `zonedSchedule`로 OS에 미리 예약. 구독·설정이 바뀌면 `ReminderSync`가 모두 지우고 다시 예약
+- **이유:** 안드로이드 버전은 WorkManager로 매일 한 번 깨어나 그날 알릴 구독을 골랐음 (안드로이드 decisions). Flutter에서 같은 방식을 쓰려면 백그라운드에서 Dart를 따로 띄워 DB와 provider를 다시 조립해야 해서 복잡하고, 기기마다 실행이 보장되지 않음. 미리 예약하면 알림 시각에 Dart 코드가 돌 필요가 없음
+- **안드로이드에서 버렸던 이유(수정·삭제마다 다시 계산)는 어떻게 해결했나:** 바뀐 것만 고치지 않고 "모두 지우고 다시 예약". 구독 수십 개 × 3회차라 비용이 작고, 지운 구독의 알림이 남는 종류의 버그가 원천적으로 없음. 알림 번호를 `구독 id × 10 + 회차`로 정해 같은 입력이면 같은 결과
+- **3회차인 이유:** 앱을 몇 달 열지 않아도 알림이 끊기지 않게. 앱을 열 때마다 다시 채워짐. 안드로이드의 앱당 알람 개수 제한(500)에도 여유
+- **버린 대안:** `workmanager` 플러그인으로 매일 실행 (위 이유), 다음 1회차만 예약 (앱을 안 열면 한 번 알리고 끝남)
+
+## 27. 정확한 알람 대신 `inexactAllowWhileIdle` (2026-12-14)
+
+- **선택:** `AndroidScheduleMode.inexactAllowWhileIdle`
+- **이유:** 정확한 알람은 Android 12부터 `SCHEDULE_EXACT_ALARM` 특별 권한이 필요하고, 사용자가 설정 화면까지 가서 켜야 함. "내일 결제" 알림은 몇 분 늦어도 문제없음. 에뮬레이터에서 `dumpsys alarm`으로 확인하면 1시간 창(window) 안에 울리도록 등록됨
+- **재부팅:** 플러그인의 `ScheduledNotificationBootReceiver`가 부팅 후 예약을 다시 등록 (Manifest에 `RECEIVE_BOOT_COMPLETED`와 receiver 추가)
+
+## 28. 알림 권한은 첫 구독이 생겼을 때 묻기 (2026-12-14)
+
+- **선택:** `ReminderSync`가 예약할 알림이 처음 생긴 순간 한 번만 권한을 요청. 거절했으면 설정 화면에 안내 카드와 "허용" 버튼
+- **이유:** 빈 앱을 열자마자 권한을 물으면 왜 필요한지 몰라서 거절하기 쉬움. 구독을 등록한 직후면 이유가 분명함
+- **버린 대안:** 앱 시작 때 묻기, 설정 화면에서만 묻기 (사용자가 설정을 안 열면 알림이 안 옴)
+
+## 29. 플러그인 요구에 맞춘 Android 빌드 설정 (2026-12-14)
+
+- **선택:** `compileSdk = maxOf(flutter.compileSdkVersion, 37)`, core library desugaring 켜기 (`desugar_jdk_libs 2.1.4`)
+- **이유:** `flutter_local_notifications` 23이 compileSdk 37 이상과 desugaring(`java.time` 사용)을 요구. Flutter 기본값(36)보다 높아서 직접 지정. `maxOf`로 둔 이유는 나중에 Flutter 기본값이 올라가면 그걸 따르게 하려고
+
+## 30. 설정 저장소: 저장 성공 시 값을 직접 흘려보냄 (2026-12-14)
+
+- **선택:** 설정은 DTO를 JSON 한 덩어리로 `SharedPreferencesAsync`에 저장. `SettingsRepositoryImpl`이 저장에 성공하면 broadcast로 새 값을 보내고, `watch`는 "저장 알림을 먼저 구독 → 그다음 읽기"로 읽는 사이의 저장을 놓치지 않음
+- **이유:** 키-값 저장소는 Drift와 달리 변경을 알려 주지 않음. 설정 화면과 알림 예약이 같은 값을 지켜봐야 함
+- **테스트에서 찾은 버그:** 처음에는 Notifier가 저장만 하고 state는 스트림이 바꾸게 했는데, 연달아 바꾸면(며칠 전 → 시각) 두 번째 저장이 옛 값에서 고쳐 첫 변경이 사라짐. 저장 성공 시 Notifier가 state를 바로 바꾸도록 수정
+- **버린 대안:** 항목마다 키 하나 (세 값이 항상 같이 읽히고 바뀌어서 이득이 없음)

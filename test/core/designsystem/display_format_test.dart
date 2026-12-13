@@ -3,6 +3,7 @@ import 'package:subday/core/designsystem/format/display_format.dart';
 import 'package:subday/domain/model/currency.dart';
 import 'package:subday/domain/model/money.dart';
 import 'package:subday/domain/time/local_date.dart';
+import 'package:subday/domain/time/local_time.dart';
 
 void main() {
   group('금액', () {
@@ -35,6 +36,20 @@ void main() {
     test('D-day', () {
       expect(DisplayFormat.dDay(0), '오늘');
       expect(DisplayFormat.dDay(3), 'D-3');
+    });
+  });
+
+  group('알림 설정', () {
+    test('시각은 오전/오후 12시간제, 분은 두 자리', () {
+      expect(DisplayFormat.time(const LocalTime(9, 0)), '오전 9:00');
+      expect(DisplayFormat.time(const LocalTime(13, 5)), '오후 1:05');
+      expect(DisplayFormat.time(const LocalTime(0, 0)), '오전 12:00');
+      expect(DisplayFormat.time(const LocalTime(12, 30)), '오후 12:30');
+    });
+
+    test('며칠 전', () {
+      expect(DisplayFormat.daysBefore(0), '결제일 당일');
+      expect(DisplayFormat.daysBefore(3), '3일 전');
     });
   });
 }

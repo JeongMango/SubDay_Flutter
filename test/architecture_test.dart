@@ -80,6 +80,17 @@ void main() {
     expect(violations, isEmpty, reason: violations.join('\n'));
   });
 
+  test('notification은 feature와 data를 import하지 않는다 (domain 계산 + 플러그인만)', () {
+    final violations = _violations(
+      files.where((f) => f.layer == 'notification'),
+      (import, _) =>
+          import.startsWith('package:subday/feature/') ||
+          import.startsWith('package:subday/data/') ||
+          import.startsWith('package:subday/di/'),
+    );
+    expect(violations, isEmpty, reason: violations.join('\n'));
+  });
+
   test('import는 package:subday/로 쓴다 (상대 경로 금지)', () {
     final violations = _violations(
       files,
