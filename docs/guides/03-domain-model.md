@@ -11,8 +11,9 @@
 
 | 폴더 | 담는 것 | 예시 |
 |---|---|---|
-| `domain/model/` | 앱 전체가 주고받는 데이터 모양 | `Subscription`, `BillingCycle`, `Money`, `Currency`, `NotificationSettings`, `ExchangeRate` |
-| `domain/billing/` | 결제일, 월 환산, 월 지출 계산 | `BillingCalculator` |
+| `domain/time/` | 날짜·시각 값, 지금 시각 약속 | `LocalDate`, `YearMonth`, `LocalTime`, `Clock` |
+| `domain/model/` | 앱 전체가 주고받는 데이터 모양 | `Subscription`, `BillingCycle`, `Money`, `Currency`, `NotificationSettings`, `ExchangeRates` |
+| `domain/billing/` | 결제일, 월 환산, 월 지출, 원화 환산 | `BillingCalculator`, `CurrencyConverter` |
 | `domain/reminder/` | 언제 누구에게 알릴지 계산 | `ReminderPlanner` |
 | `domain/repository/` | 데이터 약속 (인터페이스만) | `SubscriptionRepository`, `SettingsRepository`, `ExchangeRateRepository` |
 
@@ -27,8 +28,8 @@ abstract class Subscription with _$Subscription {
     required String name,
     required Money price,
     required BillingCycle billingCycle,
-    required DateTime firstBillingDate,   // 날짜만 사용 (시각은 0시)
-    DateTime? freeTrialEndDate,
+    required LocalDate firstBillingDate,
+    LocalDate? freeTrialEndDate,
     @Default('') String memo,
   }) = _Subscription;
 }
@@ -52,7 +53,9 @@ final label = switch (cycle) {
 - **금액은 `int` 최소 단위**(원, 센트)로 둡니다. `double`은 소수점 오차가 납니다. 통화는 `Money(amountMinor, currency)`로 함께 다닙니다.
 - 원화 환산 반올림 규칙은 `BillingCalculator`에서만 정하고 `decisions.md`에 기록합니다.
 - **오늘 날짜는 파라미터로 받습니다.** `BillingCalculator.nextBillingDate(sub, today: ...)`처럼 부르고, 안에서 `DateTime.now()`를 부르지 않습니다. 화면 쪽은 `clockProvider`에서 오늘을 받아 넘깁니다.
-- 날짜 계산은 시각·시간대 영향을 받지 않게 날짜만 비교합니다 (`DateTime(y, m, d)`).
+- **결제일은 `DateTime`이 아니라 `LocalDate`로 다룹니다.** `DateTime(2026, 2, 31)`은 3월 3일로 넘어가서 말일 결제가 틀어지고, 시간대·서머타임이 섞이기 때문입니다. `LocalDate.plusMonths`는 넘치는 날을 말일로 맞춥니다.
+- 서로 다른 통화는 그냥 더하지 않습니다. `BillingCalculator.spendingInMonth`는 통화별 합계를 돌려주고, 원화 합계는 `CurrencyConverter.sumInKrw`가 환율로 바꿔서 냅니다. 환율이 없는 통화는 합계에서 빼고 `missingRates`로 알립니다.
+- 값 객체(`LocalDate`, `LocalTime`)처럼 계산 메서드와 비교(`Comparable`)가 중심인 작은 타입은 freezed 대신 직접 씁니다. 데이터를 담는 모델은 freezed를 씁니다.
 
 ## 5. 계산 로직
 
