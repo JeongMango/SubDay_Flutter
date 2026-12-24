@@ -2,6 +2,16 @@
 
 매달 나가는 구독료를 등록하면 결제 전에 알려 주고, 한 달 지출을 보여 주는 앱입니다.
 같은 앱의 안드로이드(Compose) 버전을 Flutter로 다시 만들었습니다.
+실무에서 쓴 구조를 합쳐 보고 테스트와 CI를 붙여 보려고 만든 개인 프로젝트이며, Claude Code로 구현했습니다.
+
+<p>
+  <img src="docs/images/screenshots/home.png" width="23%" alt="홈: 다가오는 결제와 이번 달 예상 지출">
+  <img src="docs/images/screenshots/edit.png" width="23%" alt="구독 수정">
+  <img src="docs/images/screenshots/stats.png" width="23%" alt="통계: 12개월 결제 예정과 구독별 비용">
+  <img src="docs/images/screenshots/settings.png" width="23%" alt="설정: 결제 알림과 백업">
+</p>
+
+화면의 구독 목록은 예시 데이터입니다.
 
 ## 이 프로젝트에서 보여 주려는 것
 
