@@ -230,3 +230,9 @@
 
 - **선택:** `subscriptionsProvider`, `exchangeRatesProvider`, `ratesIfNeeded()`를 `feature/home`에서 `di`로 옮김
 - **이유:** 통계 화면도 같은 데이터가 필요한데 feature끼리는 import 금지 ("한 화면에서만 쓰면 feature, 여러 곳에서 쓰면 공용"). "외화 구독이 있을 때만 환율 요청"(decisions 24) 규칙도 함께 옮겨서 두 화면이 같은 규칙을 씀
+
+## 37. 알림 아이콘을 앱 아이콘과 분리하고 리소스 축소에서 제외 (2026-12-24)
+
+- **선택:** 앱 아이콘은 안드로이드 버전과 같은 그림, 알림은 단색 `ic_notification`. `res/raw/keep.xml`로 보존
+- **이유:** 알림 작은 아이콘은 시스템이 단색으로 칠해서 컬러 앱 아이콘을 쓰면 모양을 알아볼 수 없음. Dart에서 이름으로만 쓰는 리소스라 릴리스 빌드에서 삭제되는 것을 APK에서 확인함
+- **버린 대안:** `@mipmap/ic_launcher`를 알림에도 그대로 쓰기

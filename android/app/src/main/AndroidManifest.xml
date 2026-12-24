@@ -4,7 +4,7 @@
     <!-- 재부팅 후 예약한 알림을 다시 등록 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
-        android:label="subday"
+        android:label="SubDay"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
