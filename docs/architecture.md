@@ -71,7 +71,25 @@ ApiClient → Repository → Notifier → View
 | `data` | domain, core | feature |
 | `domain` | `core/error`만 | Flutter, 통신, DB, 나머지 전부 |
 
+`feature`끼리는 서로 import하지 않습니다. 화면 이동은 `core/router`가 연결합니다.
+
 화살표는 항상 **바깥 → domain** 방향입니다. domain을 바꾸지 않고 DB(Drift → 다른 것)나 API를 바꿀 수 있습니다.
+
+### 폴더 구조
+
+```
+lib/
+├── main.dart, app.dart   시작점, 테마와 라우터 연결
+├── core/                 여러 계층이 함께 쓰는 도구 (network, database, file, error, router, designsystem)
+├── domain/               앱 규칙. 순수 Dart (model, billing, reminder, repository 인터페이스)
+├── data/                 데이터 출처 (datasource/local, datasource/remote, dto, mapper, repository 구현)
+├── di/                   provider 조립 (어떤 인터페이스에 어떤 구현을 넣을지)
+├── notification/         알림 예약
+└── feature/              화면 단위 기능 (home, edit, settings, stats)
+test/                     lib와 같은 구조
+```
+
+**한 화면에서만 쓰면 feature, 여러 곳에서 함께 쓰면 core 또는 domain.**
 
 ## 3. 안드로이드 버전과 대응
 
