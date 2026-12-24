@@ -44,7 +44,7 @@
 
 ## 4. 구조
 
-`CLAUDE.md`의 폴더 구조와 의존 규칙, `docs/architecture.md`를 봅니다.
+폴더 구조와 의존 규칙은 `docs/architecture.md`를 봅니다.
 
 ## 5. 결제일 계산 규칙 (테스트 명세)
 

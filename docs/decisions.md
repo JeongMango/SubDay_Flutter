@@ -229,4 +229,4 @@
 ## 36. 두 화면이 같이 쓰는 provider는 `di/shared_providers.dart` (2026-12-14)
 
 - **선택:** `subscriptionsProvider`, `exchangeRatesProvider`, `ratesIfNeeded()`를 `feature/home`에서 `di`로 옮김
-- **이유:** 통계 화면도 같은 데이터가 필요한데 feature끼리는 import 금지 (CLAUDE.md "한 화면에서만 쓰면 feature, 여러 곳에서 쓰면 공용"). "외화 구독이 있을 때만 환율 요청"(decisions 24) 규칙도 함께 옮겨서 두 화면이 같은 규칙을 씀
+- **이유:** 통계 화면도 같은 데이터가 필요한데 feature끼리는 import 금지 ("한 화면에서만 쓰면 feature, 여러 곳에서 쓰면 공용"). "외화 구독이 있을 때만 환율 요청"(decisions 24) 규칙도 함께 옮겨서 두 화면이 같은 규칙을 씀

@@ -2,7 +2,7 @@
 //
 // 안드로이드 버전은 멀티 모듈이라 규칙을 어기면 컴파일 에러가 났습니다.
 // Dart는 폴더 경계를 강제하지 않으므로, lib/ 아래 파일의 import 문을 읽어서
-// 규칙을 어긴 import가 있으면 테스트를 실패시킵니다. (CLAUDE.md "의존 규칙"과 같은 내용)
+// 규칙을 어긴 import가 있으면 테스트를 실패시킵니다. (`docs/architecture.md`의 의존 규칙과 같은 내용)
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
