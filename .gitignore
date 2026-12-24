@@ -53,3 +53,7 @@ app.*.map.json
 # VS Code: FVM 설정만 공유
 .vscode/*
 !.vscode/settings.json
+
+# Claude 작업 규칙 (로컬 전용)
+CLAUDE.md
+.claude/
