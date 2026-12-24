@@ -1,5 +1,5 @@
 name: subday
-description: "A new Flutter project."
+description: "매달 나가는 구독료를 등록하면 결제 전에 알려 주고, 한 달 지출을 보여 주는 앱"
 publish_to: 'none'
 version: 0.1.0
 
